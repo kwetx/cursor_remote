@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F5F8FF"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="声途"
+            android:textColor="#1A294A"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="说完自动复制。可分享或粘贴到豆包。"
+            android:textColor="#5B6B89"
+            android:textSize="15sp" />
+        <EditText
+            android:id="@+id/transcript"
+            android:layout_width="match_parent"
+            android:layout_height="160dp"
+            android:layout_marginTop="18dp"
+            android:background="@android:color/white"
+            android:gravity="top"
+            android:hint="识别出的文字"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine"
+            android:padding="14dp"
+            android:textColor="#1A294A"
+            android:textSize="18sp" />
+        <Button
+            android:id="@+id/listen"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp"
+            android:text="开始说话"
+            android:textSize="18sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/copy"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="复制文字" />
+            <Button
+                android:id="@+id/share"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="分享" />
+        </LinearLayout>
+        <Button
+            android:id="@+id/arm"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:text="听我说发送" />
+        <EditText
+            android:id="@+id/reply"
+            android:layout_width="match_parent"
+            android:layout_height="140dp"
+            android:layout_marginTop="22dp"
+            android:background="@android:color/white"
+            android:gravity="top"
+            android:hint="把豆包的回复粘贴到这里"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine"
+            android:padding="14dp"
+            android:textColor="#1A294A"
+            android:textSize="17sp" />
+        <Button
+            android:id="@+id/speak"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:text="朗读回复" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="说「发送」时，手机会读取当前画面上的控件并点击发送按钮。判断不准就不会点，画面内容不上传。不要口述验证码、密码或完整卡号。"
+            android:textColor="#5B6B89"
+            android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>
