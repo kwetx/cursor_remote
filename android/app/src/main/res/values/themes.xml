@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Shengtu" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">#4063E6</item>
+        <item name="colorAccent">#4063E6</item>
+        <item name="android:statusBarColor">#E6EFFF</item>
+        <item name="android:navigationBarColor">#F5F8FF</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

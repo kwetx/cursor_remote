@@ -20,6 +20,14 @@
 
 使用语音和系统分享需要浏览器支持，建议使用安全连接（HTTPS）或 localhost。保持页面在前台，不保证锁屏、后台或蓝牙耳机唤醒。驾驶中不要操作手机。
 
+## 安卓版
+
+安卓版在 `android/`，使用系统 `SpeechRecognizer` 听写、系统剪贴板和 `TextToSpeech` 朗读，不接入第三方语音 SDK。说完后自动复制全文；点「分享」可在系统分享菜单选择豆包等应用；把回复粘贴到下方后点「朗读回复」。应用不会自动发送。
+
+可安装包：`android/shengtu.apk`。用手机浏览器下载后安装。若系统拦截，到设置里允许浏览器安装未知应用。需要 Android 8 及以上，并允许麦克风。识别由手机自带语音服务完成，国内手机通常是厂商或系统服务，可能需要联网。
+
+已安装 Android SDK 时，在 `android/` 运行 `./gradlew assembleDebug` 可重新打包。
+
 ## 本地运行
 
 使用 Node.js 22.12+，在项目目录运行 `npm ci`、`npm run dev`。`npm run build` 生成静态站点 `dist/`，可通过 `npm run preview` 预览。
