@@ -245,6 +245,7 @@ summary svg, summary small { color: var(--blue); }
 .editor-footer { display: flex; align-items: center; justify-content: space-between; }
 .editor-footer button { min-height: 42px; min-width: 56px; font-size: 14px; color: var(--subtle); }
 .dictation .actions { margin-top: 5px; }
+.dictation .notice { position: static; margin-top: 0; font-size: 14px; }
 .dictation .transfer-tip { margin: 16px 0 8px; font-size: 14px; }
 .dictation .warning { color: #884511; background: #fff1df; padding: 10px 13px; border-radius: 12px; font-size: 14px; }
 .messages { max-height: 31dvh; overflow: auto; margin: 10px 0; }

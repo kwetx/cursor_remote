@@ -12,6 +12,7 @@ import { Guide } from './Guide'
 import { Dictation } from './Dictation'
 import { topics, nextQuestion, updateHistory, buildPrompt } from './conversation'
 import { useVoice } from './useVoice'
+import { prepareCopy } from './dictationClipboard'
 
 function useStoredState(key, fallback) {
   const [value, setValue] = useState(() => {
@@ -63,10 +64,12 @@ function App() {
   const [transcript, setTranscript] = useState('')
   const [notice, setNotice] = useState('')
   const [manualCopy, setManualCopy] = useState('')
+  const [copyState, setCopyState] = useState('')
+  const copyVersion = useRef(0)
   const [confirmClear, setConfirmClear] = useState(false)
   const voice = useVoice()
   const messages = useRef(null)
-  const { sound, continuous, rate, save } = settings
+  const { sound, continuous, rate, save, autoCopy = true } = settings
   const pref = patch => setSettings(old => ({ ...old, ...patch }))
   const busy = voice.phase !== 'idle'
 
@@ -75,6 +78,8 @@ function App() {
   }, [screen, session, voice.phase])
 
   function clearNotice() {
+    copyVersion.current++
+    setCopyState('')
     setNotice('')
     setManualCopy('')
   }
@@ -105,7 +110,22 @@ function App() {
   function dictate() {
     show('dictate')
     const prefix = transcript && !transcript.endsWith('\n') ? `${transcript}\n` : transcript
-    voice.listen(text => setTranscript(prefix + text), { dictation: true })
+    const pending = autoCopy ? prepareCopy() : null
+    const version = copyVersion.current
+    voice.listen(text => setTranscript(prefix + text), {
+      dictation: true,
+      onCancel: pending?.cancel,
+      async onComplete(text) {
+        if (!pending) return
+        setCopyState('writing')
+        try {
+          await pending.complete(prefix + text)
+          if (version === copyVersion.current) setCopyState('copied')
+        } catch {
+          if (version === copyVersion.current) setCopyState('failed')
+        }
+      }
+    })
   }
 
   function listen(current) {
@@ -171,7 +191,7 @@ function App() {
     <main>
       <div className="intro">
         <h1>说说你的想法</h1>
-        <button className="mode" onClick={() => show('guide')}>语音转文字<span>·</span>可分享至 WorkBuddy<ChevronRight size={16}/></button>
+        <button className="mode" onClick={() => show('guide')}>{autoCopy ? '转写后自动复制' : '语音转文字'}<span>·</span>可分享至 WorkBuddy<ChevronRight size={16}/></button>
       </div>
       <div className="stage">
         <Orb/>
@@ -199,7 +219,7 @@ function App() {
     <footer><Headphones/>建议佩戴耳机，驾驶时请勿操作手机</footer>
 
     {screen && <Panel key={screen} title={title} close={() => show('')} back={back}>
-      {screen === 'dictate' && <Dictation voice={voice} record={dictate} text={transcript}
+      {screen === 'dictate' && <Dictation voice={voice} record={dictate} text={transcript} autoCopy={autoCopy} copyState={copyState}
         edit={value => { clearNotice(); voice.stop(); setTranscript(value) }}
         copy={copy} share={share}/>}
       {screen === 'guide' && <Guide copy={copy}/>}
@@ -264,6 +284,8 @@ function App() {
         {records.length > 0 && <button className="link" onClick={() => confirmClear ? setRecords([]) : setConfirmClear(true)}>{confirmClear ? '确认清空所有本机记录' : '清空记录'}</button>}
       </>}
       {screen === 'settings' && <>
+        <label>转写后自动复制<input type="checkbox" checked={autoCopy} onChange={() => pref({ autoCopy: !autoCopy })}/></label>
+        <p className="muted">每次语音转写结束后，用完整原文替换剪贴板内容。不会自动粘贴或发送。手动编辑后请重新复制。</p>
         <label>自动朗读引导问题<input type="checkbox" checked={sound} onChange={() => pref({ sound: !sound })}/></label>
         <label>语音回答后自动续听<input type="checkbox" checked={sound && continuous} disabled={!sound} onChange={() => pref({ continuous: !continuous })}/></label>
         <label>朗读语速<select value={rate} onChange={event => pref({ rate: Number(event.target.value) })}>{[0.8,1,1.2,1.5].map(n => <option key={n} value={n}>{n} 倍</option>)}</select></label>

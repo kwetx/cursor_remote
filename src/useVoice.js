@@ -37,46 +37,56 @@ export function useVoice() {
     }
   }, [])
 
-  function listen(onText, { dictation = false } = {}) {
+  function listen(onText, { dictation = false, onComplete, onCancel } = {}) {
     stop()
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!Recognition) {
+      onCancel?.()
       setWarning('当前浏览器不支持语音识别。可用手机键盘听写，或直接输入文字。')
       return
     }
     try {
       const recognizer = new Recognition()
       let timeout
+      let latest = ''
+      function complete() {
+        if (current.current !== job) return
+        if (dictation && latest) {
+          onComplete?.(latest)
+          job.onCancel = null
+        }
+        stop()
+        if (!latest) setWarning(errors['no-speech'])
+      }
       const job = {
+        onCancel,
         cancel() {
           clearTimeout(timeout)
+          job.onCancel?.()
           recognizer.abort()
         },
         finish() {
           // stop() requests a final result; abort() would throw away the last words.
           setPhase('finishing')
-          timeout = setTimeout(() => {
-            if (current.current === job) stop()
-          }, 3000)
+          timeout = setTimeout(complete, 3000)
           recognizer.stop()
         }
       }
       current.current = job
       recognizer.lang = 'zh-CN'
       recognizer.interimResults = true
-      let receivedText = false
       recognizer.onresult = event => {
         if (job !== current.current) return
         const results = Array.from(event.results)
         const text = results.map(result => result[0].transcript).join('')
         if (!text.trim()) return
-        receivedText = true
+        latest = text
         // Dictation replaces the current segment, including interim corrections.
         // Guided conversations must only advance once a final result arrives.
         if (dictation) onText(text)
         else setPartial(text)
         if (results.every(result => result.isFinal)) {
-          stop()
+          complete()
           if (!dictation) onText(text.trim().slice(0, 2000))
         }
       }
@@ -85,14 +95,11 @@ export function useVoice() {
         stop()
         setWarning(errors[event.error] || '识别中断，请重试或改用文字。')
       }
-      recognizer.onend = () => {
-        if (job !== current.current) return
-        stop()
-        if (!dictation || !receivedText) setWarning(errors['no-speech'])
-      }
+      recognizer.onend = complete
       setPhase('listening')
       recognizer.start()
     } catch {
+      if (!current.current) onCancel?.()
       stop()
       setWarning('无法启动语音识别，请检查浏览器权限或使用文字。')
     }

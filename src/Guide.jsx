@@ -37,7 +37,8 @@ const options = [
 
 export function Guide({ copy }) {
   return <div className="guide">
-    <p>在首页点「开始语音转写」，说完核对文字。点「系统分享」并选择 WorkBuddy，原文会带入输入框，确认后再发送。要继续已有对话，请点「复制文字」，再到目标输入框长按粘贴。</p>
+    <p>点「开始语音转写」，说完等到「已自动复制全文」，就能切到 WorkBuddy，在已有对话的输入框里长按粘贴。若自动复制失败或手动修改了文字，请再点「复制文字」。可在语音设置中关闭自动复制。</p>
+    <p>想直接填入输入框，请点「系统分享」并选择 WorkBuddy。剪贴板不会把内容主动发给应用，网页也不能代你选择分享目标或发送。</p>
     <p>如果浏览器不支持语音识别，可点首页左侧键盘按钮，用苹果键盘的麦克风听写。也可以在 WorkBuddy 输入框直接使用键盘听写。</p>
     {options.map(({ icon: Icon, title, tag, text, note, links }, i) =>
       <details key={title} open={i === 0}>
