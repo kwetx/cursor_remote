@@ -1,11 +1,17 @@
 package app.shengtu
 
 import android.Manifest
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -23,17 +29,36 @@ class MainActivity : AppCompatActivity() {
     private lateinit var reply: EditText
     private lateinit var listenButton: Button
     private lateinit var speakButton: Button
+    private lateinit var armButton: Button
     private var recognizer: SpeechRecognizer? = null
     private var speaker: android.speech.tts.TextToSpeech? = null
     private var prefix = ""
     private var listening = false
     private var speaking = false
+    private var afterMic = ""
+    private var arming = false
+    private var askedNotifications = false
+
+    private val armStatus = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val text = intent?.getStringExtra(ArmSignals.EXTRA).orEmpty()
+            if (text.isNotBlank()) setStatus(text)
+        }
+    }
 
     private val requestMic = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startListening() else setStatus("需要麦克风权限才能听写。")
+        if (!granted) {
+            setStatus("需要麦克风权限才能听写。")
+            return@registerForActivityResult
+        }
+        if (afterMic == "arm") continueArm() else startListening()
     }
+
+    private val requestNotifications = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { continueArm() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,8 +68,18 @@ class MainActivity : AppCompatActivity() {
         reply = findViewById(R.id.reply)
         listenButton = findViewById(R.id.listen)
         speakButton = findViewById(R.id.speak)
+        armButton = findViewById(R.id.arm)
         listenButton.setOnClickListener {
             if (listening) recognizer?.stopListening() else beginListening()
+        }
+        armButton.setOnClickListener {
+            if (arming || commandServiceRunning()) {
+                arming = false
+                stopService(Intent(this, VoiceCommandService::class.java))
+            } else {
+                beginArm()
+            }
+            refreshArmButton()
         }
         findViewById<Button>(R.id.copy).setOnClickListener { copy(currentText()) }
         findViewById<Button>(R.id.share).setOnClickListener { share(currentText()) }
@@ -56,14 +91,90 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        ContextCompat.registerReceiver(
+            this,
+            armStatus,
+            IntentFilter(ArmSignals.ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        refreshArmButton()
+    }
+
+    override fun onStop() {
+        unregisterReceiver(armStatus)
+        super.onStop()
+    }
+
+    private fun beginArm() {
+        if (!accessibilityEnabled()) {
+            setStatus("先在系统设置的无障碍里打开声途，再回到这里点一次。")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            afterMic = "arm"
+            requestMic.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        continueArm()
+    }
+
+    private fun continueArm() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            !askedNotifications &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            askedNotifications = true
+            requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        recognizer?.stopListening()
+        listening = false
+        listenButton.text = if (transcript.text.isNullOrBlank()) "开始说话" else "继续说"
+        arming = true
+        ContextCompat.startForegroundService(this, Intent(this, VoiceCommandService::class.java))
+        setStatus("正在听「发送」。切到豆包或 WorkBuddy，文字留在输入框里再说。")
+        refreshArmButton()
+    }
+
+    private fun accessibilityEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?: return false
+        return enabled.contains("$packageName/${SendAccessibilityService::class.java.name}")
+    }
+
+    private fun commandServiceRunning(): Boolean {
+        val manager = getSystemService(ActivityManager::class.java)
+        @Suppress("DEPRECATION")
+        return manager.getRunningServices(Int.MAX_VALUE)
+            .any { it.service.className == VoiceCommandService::class.java.name }
+    }
+
+    private fun refreshArmButton() {
+        armButton.text = if (arming || commandServiceRunning()) "停止监听发送" else "听我说发送"
+    }
+
     private fun beginListening() {
+        if (commandServiceRunning()) {
+            arming = false
+            stopService(Intent(this, VoiceCommandService::class.java))
+            refreshArmButton()
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             setStatus("这台手机没有可用的语音识别服务。")
             return
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             == PackageManager.PERMISSION_GRANTED
-        ) startListening() else requestMic.launch(Manifest.permission.RECORD_AUDIO)
+        ) startListening() else {
+            afterMic = ""
+            requestMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     private fun startListening() {

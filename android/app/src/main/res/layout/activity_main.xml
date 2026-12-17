@@ -64,6 +64,12 @@
                 android:layout_weight="1"
                 android:text="分享" />
         </LinearLayout>
+        <Button
+            android:id="@+id/arm"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:text="听我说发送" />
         <EditText
             android:id="@+id/reply"
             android:layout_width="match_parent"
@@ -87,7 +93,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="语音识别和朗读使用手机系统服务，可能联网。不要口述验证码、密码或完整卡号。应用不会自动发送。"
+            android:text="说「发送」时，手机会读取当前画面上的控件并点击发送按钮。判断不准就不会点，画面内容不上传。不要口述验证码、密码或完整卡号。"
             android:textColor="#5B6B89"
             android:textSize="13sp" />
     </LinearLayout>

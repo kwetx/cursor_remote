@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">声途</string>
+    <string name="accessibility_description">你说「发送」时，声途读取当前画面上的控件，找到发送按钮并点击。只在你说出这个指令时动作，不上传屏幕内容。</string>
 </resources>
