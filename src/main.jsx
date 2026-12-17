@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowLeft, ArrowUp, BookOpen, Check, ChevronRight, Copy, Headphones, History,
-  Keyboard, Mic, RefreshCw, Settings2, Share2, Sparkles, Square, Trash2,
-  Volume2, VolumeX, X
+  ArrowLeft, ArrowUp, BookOpen, ChevronRight, Copy, Headphones, History,
+  Keyboard, MessagesSquare, Mic, RefreshCw, Settings2, Share2, Sparkles, Square,
+  Trash2, Volume2, X
 } from 'lucide-react'
 import '@fontsource-variable/noto-sans-sc'
 import './style.css'
 import { Orb, TopicArt } from './Artwork'
 import { Guide } from './Guide'
+import { Dictation } from './Dictation'
 import { topics, nextQuestion, updateHistory, buildPrompt } from './conversation'
 import { useVoice } from './useVoice'
 
@@ -49,7 +50,7 @@ function Panel({ title, close, back, children }) {
   </dialog>
 }
 
-const panelTitles = { guide: 'WorkBuddy 接入指南', settings: '语音设置', history: '对话记录', share: '交给 WorkBuddy', reply: '朗读 WorkBuddy 回复' }
+const panelTitles = { dictate: '语音转文字', guide: 'WorkBuddy 接入指南', settings: '语音设置', history: '对话记录', share: '交给 WorkBuddy', reply: '朗读 WorkBuddy 回复' }
 const defaults = { sound: true, rate: 1, continuous: true, save: true }
 
 function App() {
@@ -59,11 +60,11 @@ function App() {
   const [records, setRecords, saveFailed] = useStoredState('shengtu.history', [])
   const [session, setSession] = useState(null)
   const [draft, setDraft] = useState('')
+  const [transcript, setTranscript] = useState('')
   const [notice, setNotice] = useState('')
   const [manualCopy, setManualCopy] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
   const voice = useVoice()
-  const input = useRef(null)
   const messages = useRef(null)
   const { sound, continuous, rate, save } = settings
   const pref = patch => setSettings(old => ({ ...old, ...patch }))
@@ -73,10 +74,14 @@ function App() {
     if (messages.current) messages.current.scrollTop = messages.current.scrollHeight
   }, [screen, session, voice.phase])
 
-  function show(page, value = '') {
-    voice.stop()
+  function clearNotice() {
     setNotice('')
     setManualCopy('')
+  }
+
+  function show(page, value = '') {
+    voice.stop()
+    clearNotice()
     setDraft(value)
     setConfirmClear(false)
     setScreen(page)
@@ -94,8 +99,13 @@ function App() {
     setSession(next)
     show('chat')
     if (mode === 'voice') listen(next)
-    if (mode === 'text') requestAnimationFrame(() => input.current?.focus())
     if (mode === 'topic' && sound) voice.speak(nextQuestion(next), rate)
+  }
+
+  function dictate() {
+    show('dictate')
+    const prefix = transcript && !transcript.endsWith('\n') ? `${transcript}\n` : transcript
+    voice.listen(text => setTranscript(prefix + text), { dictation: true })
   }
 
   function listen(current) {
@@ -120,18 +130,20 @@ function App() {
   }
 
   async function copy(text) {
+    clearNotice()
     try {
       await navigator.clipboard.writeText(text)
-      setNotice('已复制，请在 WorkBuddy 中粘贴并发送。')
+      setNotice('已复制。打开 WorkBuddy 的目标对话，长按输入框，选择「粘贴」。')
     } catch {
       setManualCopy(text)
       setNotice('浏览器未允许复制，请长按选中文字，手动复制。')
     }
   }
 
-  async function share() {
+  async function share(text) {
+    clearNotice()
     try {
-      await navigator.share({ text: draft })
+      await navigator.share({ text })
       setNotice('请在目标应用中确认发送。')
     } catch (error) {
       if (error.name !== 'AbortError') setNotice('未能分享，请复制后粘贴到 WorkBuddy。')
@@ -147,7 +159,6 @@ function App() {
 
   const title = screen === 'chat' ? topics[session.topic].name : panelTitles[screen]
   const back = ['reply', 'share'].includes(screen) && session ? () => show('chat') : null
-  const toggleLabel = sound ? '关闭自动朗读' : '开启自动朗读'
   return <>
     <header>
       <div className="brand"><img src="/logo.svg" alt=""/>声途</div>
@@ -159,18 +170,16 @@ function App() {
     </header>
     <main>
       <div className="intro">
-        <h1>在路上，聊点什么？</h1>
-        <button className="mode" onClick={() => show('guide')}>本地引导模式<span>·</span>可分享至 WorkBuddy<ChevronRight size={16}/></button>
+        <h1>说说你的想法</h1>
+        <button className="mode" onClick={() => show('guide')}>语音转文字<span>·</span>可分享至 WorkBuddy<ChevronRight size={16}/></button>
       </div>
       <div className="stage">
         <Orb/>
       </div>
       <div className="controls">
-        <Circle label="文字输入" onClick={() => begin(6, 'text')}><Keyboard/></Circle>
-        <button className="primary start" onClick={() => begin(6, 'voice')}><Mic/>开始语音对话</button>
-        <Circle label={toggleLabel} aria-pressed={sound} onClick={() => pref({ sound: !sound })}>
-          {sound ? <Volume2/> : <VolumeX/>}
-        </Circle>
+        <Circle label="文字输入" onClick={() => show('dictate')}><Keyboard/></Circle>
+        <button className="primary start" onClick={dictate}><Mic/>{transcript ? '继续语音转写' : '开始语音转写'}</button>
+        <Circle label="开始语音对话" onClick={() => begin(6, 'voice')}><MessagesSquare/></Circle>
       </div>
       <section className="topics">
         <div className="topic-heading">
@@ -190,6 +199,9 @@ function App() {
     <footer><Headphones/>建议佩戴耳机，驾驶时请勿操作手机</footer>
 
     {screen && <Panel key={screen} title={title} close={() => show('')} back={back}>
+      {screen === 'dictate' && <Dictation voice={voice} record={dictate} text={transcript}
+        edit={value => { clearNotice(); voice.stop(); setTranscript(value) }}
+        copy={copy} share={share}/>}
       {screen === 'guide' && <Guide copy={copy}/>}
       {screen === 'chat' && <>
         <div className="voice-status">
@@ -210,7 +222,7 @@ function App() {
           ? '说“结束记录”可整理对话，不会自动发送。'
           : '语音可能由浏览器的在线服务处理，请勿口述敏感信息。')}</p>
         <form onSubmit={event => { event.preventDefault(); send(session, draft, false) }}>
-          <input ref={input} value={draft} aria-label="说说你的想法" placeholder="也可以输入文字…" maxLength={2000}
+          <input value={draft} aria-label="说说你的想法" placeholder="也可以输入文字…" maxLength={2000}
             onChange={event => { voice.stop(); setDraft(event.target.value) }} />
           {draft.trim() && <button className="send" aria-label="发送文字"><ArrowUp/></button>}
         </form>
@@ -224,10 +236,10 @@ function App() {
       </>}
       {screen === 'share' && <>
         <p>检查并编辑对话。分享时选择 WorkBuddy 并确认发送；如果列表里没有它，请复制到应用或小程序。</p>
-        <textarea value={draft} aria-label="分享内容" rows="9" onChange={e => setDraft(e.target.value)} />
+        <textarea value={draft} aria-label="分享内容" rows="9" onChange={e => { clearNotice(); setDraft(e.target.value) }} />
         <div className="actions">
           <button className="primary" disabled={!draft.trim()} onClick={() => copy(draft)}><Copy size={17}/>复制内容</button>
-          {navigator.share && <button className="soft" disabled={!draft.trim()} onClick={share}><Share2 size={17}/>系统分享</button>}
+          {navigator.share && <button className="soft" disabled={!draft.trim()} onClick={() => share(draft)}><Share2 size={17}/>系统分享</button>}
         </div>
         <button className="link" onClick={() => show('reply')}><Volume2 size={16}/>已有回复？粘贴朗读</button>
       </>}
@@ -260,7 +272,7 @@ function App() {
         <p className="muted">语音识别和朗读取决于系统与浏览器，可能使用在线服务。连续引导需要开启朗读并保持页面在前台，不支持锁屏通话。</p>
         <button className="soft" onClick={() => show('reply')}><Volume2 size={17}/>朗读 WorkBuddy 回复</button>
       </>}
-      {notice && <p className="notice" role="status"><Check size={17}/>{notice}</p>}
+      {notice && <p className="notice" role="status">{notice}</p>}
       {manualCopy && <textarea aria-label="手动复制" value={manualCopy} readOnly onFocus={e => e.target.select()}/>}
       {screen === 'reply' && voice.warning && <p role="alert">{voice.warning}</p>}
       {(saveFailed || settingsFailed) && <p role="alert">本机存储不可用，请在关闭前复制重要内容。</p>}

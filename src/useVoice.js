@@ -37,7 +37,7 @@ export function useVoice() {
     }
   }, [])
 
-  function listen(onText) {
+  function listen(onText, { dictation = false } = {}) {
     stop()
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!Recognition) {
@@ -46,18 +46,38 @@ export function useVoice() {
     }
     try {
       const recognizer = new Recognition()
-      const job = { cancel: () => recognizer.abort() }
+      let timeout
+      const job = {
+        cancel() {
+          clearTimeout(timeout)
+          recognizer.abort()
+        },
+        finish() {
+          // stop() requests a final result; abort() would throw away the last words.
+          setPhase('finishing')
+          timeout = setTimeout(() => {
+            if (current.current === job) stop()
+          }, 3000)
+          recognizer.stop()
+        }
+      }
       current.current = job
       recognizer.lang = 'zh-CN'
       recognizer.interimResults = true
+      let receivedText = false
       recognizer.onresult = event => {
         if (job !== current.current) return
         const results = Array.from(event.results)
-        const text = results.map(result => result[0].transcript).join('').trim()
-        setPartial(text)
-        if (text && results.every(result => result.isFinal)) {
+        const text = results.map(result => result[0].transcript).join('')
+        if (!text.trim()) return
+        receivedText = true
+        // Dictation replaces the current segment, including interim corrections.
+        // Guided conversations must only advance once a final result arrives.
+        if (dictation) onText(text)
+        else setPartial(text)
+        if (results.every(result => result.isFinal)) {
           stop()
-          onText(text.slice(0, 2000))
+          if (!dictation) onText(text.trim().slice(0, 2000))
         }
       }
       recognizer.onerror = event => {
@@ -68,7 +88,7 @@ export function useVoice() {
       recognizer.onend = () => {
         if (job !== current.current) return
         stop()
-        setWarning(errors['no-speech'])
+        if (!dictation || !receivedText) setWarning(errors['no-speech'])
       }
       setPhase('listening')
       recognizer.start()
@@ -111,5 +131,5 @@ export function useVoice() {
     }
     readNext()
   }
-  return { phase, partial, warning, listen, speak, stop }
+  return { phase, partial, warning, listen, speak, stop, finish: () => current.current?.finish?.() }
 }

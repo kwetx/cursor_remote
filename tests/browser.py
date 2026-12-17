@@ -6,20 +6,27 @@ url = os.getenv("APP_URL", "http://localhost:5173")
 fake_voice = """
 window.SpeechRecognition = class {
   start() { window.recognizer = this; window.starts++ }
+  stop() { this.stopping = true }
   abort() { this.onend() }
 }
 window.starts = 0
 window.readOut = []
-window.say = text => {
+window.say = (text, final=true) => {
   const result = [{ transcript: text }]
-  result.isFinal = true
+  result.isFinal = final
   window.recognizer.onresult({ results: [result] })
 }
-speechSynthesis.speak = utterance => {
-  window.readOut.push(utterance.text)
-  window.utterance = utterance
-}
-navigator.share = async ({text}) => {window.shared = text}
+Object.defineProperty(window, 'speechSynthesis', {value: {
+  cancel() {},
+  speak(utterance) {
+    window.readOut.push(utterance.text)
+    window.utterance = utterance
+  }
+}})
+Object.defineProperty(navigator, 'share', {configurable: true, value: async data => {
+  if (window.shareError) throw new DOMException('', window.shareError)
+  window.shared = data
+}})
 """
 
 
@@ -52,7 +59,7 @@ def exercise(page):
     assert "想安排一次会议" in page.get_by_label("分享内容").input_value()
     page.get_by_label("分享内容").fill("已确认的会议内容")
     click("系统分享")
-    assert page.evaluate("shared") == "已确认的会议内容"
+    assert page.evaluate("shared") == {"text": "已确认的会议内容"}
     click("已有回复？粘贴朗读")
     page.get_by_role("textbox").fill("请确认时间。")
     click("加入对话并朗读")
@@ -83,8 +90,8 @@ def exercise(page):
     click("关闭")
     click("语音设置")
     page.get_by_label("在本机保存对话").uncheck()
+    page.get_by_label("自动朗读引导问题").uncheck()
     click("关闭")
-    click("关闭自动朗读")
     click("换一组")
     page.get_by_text("会议预演", exact=True).click()
     dialog("会议预演")
@@ -100,15 +107,79 @@ def exercise(page):
     click("关闭")
 
 
+def dictate(page, check_paste):
+    page.set_default_timeout(5000)
+    page.goto(url, wait_until="networkidle")
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).click()
+
+    click("开始语音转写")
+    editor = page.get_by_label("转写文字", exact=True)
+    page.evaluate("say('帮我记', false)")
+    expect(editor).to_have_value("帮我记")
+    expect(page.get_by_text("复制文字")).to_be_disabled()
+    click("完成")
+    assert page.evaluate("recognizer.stopping")
+    page.evaluate("say('帮我记录一下今天的会议。')")
+    expect(editor).to_have_value("帮我记录一下今天的会议。")
+    click("继续说")
+    page.evaluate("say('结束记录。')")
+    expect(editor).to_have_value("帮我记录一下今天的会议。\n结束记录。")
+    assert page.evaluate("readOut.length") == 0
+    message = "请帮我记录这次会议。\n整理 3 项待办，保留 WorkBuddy 原文。"
+    editor.fill(message)
+    click("系统分享")
+    assert page.evaluate("shared") == {"text": message}
+    page.evaluate("window.shareError = 'AbortError'")
+    click("系统分享")
+    expect(page.get_by_role("status")).to_have_count(0)
+    page.evaluate("window.shareError = 'NotAllowedError'")
+    click("系统分享")
+    expect(page.get_by_role("status")).to_contain_text("未能分享")
+    expect(editor).to_have_value(message)
+    if check_paste:
+        click("复制文字")
+        expect(page.get_by_role("status")).to_contain_text("已复制")
+        # Use real paste in a separate page, not a mocked clipboard read.
+        target = page.context.new_page()
+        target.set_content('<textarea aria-label="测试对话框"></textarea>')
+        target.get_by_role("textbox").press("Control+v")
+        expect(target.get_by_role("textbox")).to_have_value(message)
+        target.close()
+        page.bring_to_front()
+    click("关闭")
+    assert page.evaluate("JSON.parse(localStorage.getItem('shengtu.history'))") == []
+    click("文字输入")
+    expect(editor).to_have_value(message)
+    click("清空")
+    expect(editor).to_have_value("")
+    click("开始说话")
+    page.evaluate("recognizer.onerror({error:'not-allowed'})")
+    expect(page.get_by_role("alert")).to_contain_text("麦克风未获授权")
+    editor.fill("键盘听写")
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined})")
+    click("复制文字")
+    expect(page.get_by_label("手动复制")).to_have_value("键盘听写")
+    click("关闭")
+    page.evaluate("delete navigator.share; window.SpeechRecognition = window.webkitSpeechRecognition = undefined")
+    click("继续语音转写")
+    expect(page.get_by_role("alert")).to_contain_text("不支持语音识别")
+    expect(editor).to_have_value("键盘听写")
+    expect(page.get_by_text("复制文字")).to_be_enabled()
+
+
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(channel="chrome")
+    webkit = os.getenv("WEBKIT") == "1"
+    browser = playwright.webkit.launch() if webkit else playwright.chromium.launch(channel="chrome")
     for width, height in [(390, 844), (1440, 900)]:
-        page = browser.new_page(viewport={"width": width, "height": height})
+        context = browser.new_context(viewport={"width": width, "height": height})
+        page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(error))
         page.add_init_script(fake_voice)
+        dictate(page, check_paste=not webkit)
         exercise(page)
         assert not errors, errors
         print(f"{width}x{height}: passed")
-        page.close()
+        context.close()
     browser.close()

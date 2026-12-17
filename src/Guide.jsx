@@ -37,7 +37,8 @@ const options = [
 
 export function Guide({ copy }) {
   return <div className="guide">
-    <p>想直接和 WorkBuddy 说话，先试官方应用。语音输入和播报是分开的功能，暂未查到个人版支持像打电话一样自动续听的官方说明。</p>
+    <p>在首页点「开始语音转写」，说完核对文字。点「系统分享」并选择 WorkBuddy，原文会带入输入框，确认后再发送。要继续已有对话，请点「复制文字」，再到目标输入框长按粘贴。</p>
+    <p>如果浏览器不支持语音识别，可点首页左侧键盘按钮，用苹果键盘的麦克风听写。也可以在 WorkBuddy 输入框直接使用键盘听写。</p>
     {options.map(({ icon: Icon, title, tag, text, note, links }, i) =>
       <details key={title} open={i === 0}>
         <summary><Icon size={19} />{title}<small>{tag}</small></summary>
@@ -49,8 +50,8 @@ export function Guide({ copy }) {
     <h3>通勤开场白</h3>
     <p>{commutePrompt}</p>
     <button className="soft" onClick={() => copy(commutePrompt)}><Copy size={16}/>复制开场白</button>
-    <h3>在声途中使用</h3>
-    <p>声途用预设问题引导你口述。点「交给 WorkBuddy」，检查文字，分享至手机应用或复制到小程序，确认后发送。想听回复，可将回复粘回声途朗读。</p>
+    <h3>需要引导时</h3>
+    <p>点首页右侧对话按钮或快捷话题，声途会用预设问题引导口述。「交给 WorkBuddy」会附上问题和开场白，与只传原文的语音转写不同。</p>
     <p className="muted">资料核对：2026 年 12 月 17 日（北京时间） · 以实际版本和账号权限为准。驾驶时请勿操作手机。</p>
   </div>
 }

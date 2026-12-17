@@ -74,7 +74,6 @@ main { text-align: center; }
 h1 {
   font-size: clamp(36px, calc(var(--page) * .047), 48px);
   letter-spacing: .045em;
-  padding-left: .48em;
   line-height: 1.4;
   font-weight: 680;
 }
@@ -240,6 +239,14 @@ summary svg, summary small { color: var(--blue); }
 .voice-status { display: flex; align-items: center; gap: 12px; margin: 1px 0 15px; }
 .voice-status .orb { width: 56px; }
 .voice-status small { display: block; margin-top: 3px; }
+.dictation .voice-status .soft { margin-left: auto; min-height: 42px; padding: 8px 12px; }
+.dictation textarea { display: block; margin-bottom: 0; }
+.dictation textarea:read-only { border-color: #92aeff; background: #f5f8ff; }
+.editor-footer { display: flex; align-items: center; justify-content: space-between; }
+.editor-footer button { min-height: 42px; min-width: 56px; font-size: 14px; color: var(--subtle); }
+.dictation .actions { margin-top: 5px; }
+.dictation .transfer-tip { margin: 16px 0 8px; font-size: 14px; }
+.dictation .warning { color: #884511; background: #fff1df; padding: 10px 13px; border-radius: 12px; font-size: 14px; }
 .messages { max-height: 31dvh; overflow: auto; margin: 10px 0; }
 .messages p { background: #edf2fc; border-radius: 16px 16px 16px 4px; padding: 12px 15px; width: fit-content; max-width: 94%; margin: 6px 0; white-space: pre-wrap; }
 .messages .mine { background: #445fea; color: #fff; border-radius: 16px 16px 4px 16px; margin-left: auto; }
@@ -334,6 +341,9 @@ input:checked::before { transform: translateX(20px); }
   .panel-title h2 { font-size: 18px; }
   .panel-body { padding: 0 18px 20px; }
   .actions button { font-size: 14px; padding: 7px 2px; }
+  .dictation .voice-status { gap: 8px; }
+  .dictation .orb { width: 43px; }
+  .dictation .voice-status .soft { gap: 4px; font-size: 14px; padding-inline: 9px; flex: none; }
   summary { font-size: 14px; gap: 5px; }
   summary small { font-size: 12px; }
 }
